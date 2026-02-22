@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Evolutionary Layered Architecture - Agent Orchestration</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700;900&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            'sans': ['Inter', 'Noto Sans JP', 'sans-serif'],
+            'mono': ['JetBrains Mono', 'Noto Sans JP', 'monospace'],
+          },
+          colors: {
+            'primary': {
+              50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+              400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+              800: '#3730a3', 900: '#312e81', 950: '#1e1b4b'
+            },
+            'secondary': {
+              50: '#f5f3ff', 100: '#ede9fe', 200: '#ddd6fe', 300: '#c4b5fd',
+              400: '#a78bfa', 500: '#8b5cf6', 600: '#7c3aed', 700: '#6d28d9',
+              800: '#5b21b6', 900: '#4c1d95', 950: '#2e1065'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { background: linear-gradient(180deg, #0a0a0f 0%, #111118 100%); min-height: 100vh; }
+
+    .text-gradient {
+      background: linear-gradient(135deg, #818cf8 0%, #7c3aed 50%, #a78bfa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.02);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .glass-card-hover:hover {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    /* Language switcher */
+    .lang-switch { transition: all 0.2s ease; }
+    .lang-switch.active { background: rgba(255, 255, 255, 0.15); color: white; }
+
+    [data-lang-ja] { display: none; }
+    [data-lang-en] { display: none; }
+    html[lang="ja"] [data-lang-ja] { display: inline; }
+    html[lang="en"] [data-lang-en] { display: inline; }
+
+    /* Reveal animation */
+    .reveal {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: all 0.6s ease;
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Layer colors */
+    .layer-theory { border-color: #6366f1; background: rgba(99, 102, 241, 0.1); }
+    .layer-practice { border-color: #8b5cf6; background: rgba(139, 92, 246, 0.1); }
+    .layer-evolution { border-color: #a78bfa; background: rgba(167, 139, 250, 0.1); }
+
+    /* Card hover */
+    .axiom-card, .problem-card { transition: all 0.3s ease; }
+    .axiom-card:hover, .problem-card:hover { transform: translateY(-4px); }
+
+    /* Pipeline animation */
+    .pipeline-arrow { animation: flowPulse 2s ease-in-out infinite; }
+    @keyframes flowPulse { 0%, 100% { opacity: 0.4; } 50% { opacity: 1; } }
+
+    /* Trust gradient */
+    .trust-level { transition: all 0.3s ease; }
+    .trust-level:hover { transform: scale(1.02); }
+
+    /* Navigation active state */
+    nav a.active { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; }
+
+    /* Scroll indicator */
+    .scroll-indicator { animation: bounce 2s infinite; }
+    @keyframes bounce {
+      0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-8px); }
+      60% { transform: translateY(-4px); }
+    }
+
+    /* Code block */
+    .code-block {
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      overflow-x: auto;
+    }
+
+    /* Section nav */
+    .section-nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(10, 10, 15, 0.9);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body class="text-white font-sans">
+
+  <!-- Language Switcher (Fixed) -->
+  <div class="fixed top-6 right-6 z-50 flex gap-1 glass-card rounded-full p-1">
+    <button onclick="setLang('ja')" id="lang-ja" class="lang-switch active px-3 py-1.5 rounded-full text-sm font-medium text-white/70 hover:text-white">JA</button>
+    <button onclick="setLang('en')" id="lang-en" class="lang-switch px-3 py-1.5 rounded-full text-sm font-medium text-white/70 hover:text-white">EN</button>
+  </div>
+
+  <!-- Hero Section -->
+  <section class="min-h-screen flex flex-col items-center justify-center px-6 relative">
+    <div class="absolute inset-0 overflow-hidden pointer-events-none">
+      <div class="absolute top-1/4 left-1/4 w-96 h-96 bg-primary-500/5 rounded-full blur-3xl"></div>
+      <div class="absolute bottom-1/4 right-1/4 w-96 h-96 bg-secondary-500/5 rounded-full blur-3xl"></div>
+    </div>
+
+    <div class="text-center z-10 max-w-5xl">
+      <p class="text-primary-400 text-sm tracking-[0.3em] uppercase mb-4 font-medium">
+        <span data-lang-ja>Claude Code Orchestra 再設計</span>
+        <span data-lang-en>Claude Code Orchestra Redesign</span>
+      </p>
+      <h1 class="text-5xl md:text-7xl font-bold mb-6 leading-tight">
+        <span class="text-gradient">Evolutionary Layered</span><br>
+        <span class="text-white/90">Architecture</span>
+      </h1>
+      <p class="text-xl md:text-2xl text-white/60 font-light mb-4">
+        <span data-lang-ja>理論・実践・自己進化の3層構造</span>
+        <span data-lang-en>Theory, Practice, and Self-Evolution</span>
+      </p>
+      <p class="text-lg text-white/40 max-w-3xl mx-auto mb-12">
+        <span data-lang-ja>第一原理に基づく理論基盤と、現行SOTAツール（Claude/Codex/Gemini）による具体実装、<br>そして実行トレースを分析して自己改善する進化エンジンを統合</span>
+        <span data-lang-en>Bridging first-principles theory with SOTA tools (Claude/Codex/Gemini),<br>while prioritizing an autonomous feedback loop for self-evolution</span>
+      </p>
+
+      <div class="flex flex-col sm:flex-row gap-4 justify-center mb-16">
+        <a href="#layers" class="inline-flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-primary-500 to-secondary-500 rounded-full font-semibold hover:opacity-90 transition-opacity group">
+          <span data-lang-ja>アーキテクチャを見る</span>
+          <span data-lang-en>Explore Architecture</span>
+          <svg class="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+          </svg>
+        </a>
+        <a href="#problems" class="inline-flex items-center gap-2 px-8 py-4 bg-white/10 border border-white/20 rounded-full font-semibold hover:bg-white/15 transition-colors">
+          <span data-lang-ja>CCOの問題点</span>
+          <span data-lang-en>CCO Problems</span>
+        </a>
+      </div>
+
+      <!-- Three Layer Preview -->
+      <div class="grid md:grid-cols-3 gap-4 max-w-4xl mx-auto">
+        <div class="glass-card rounded-2xl p-6 text-left border-l-4 border-primary-500">
+          <div class="text-primary-400 text-xs font-mono uppercase tracking-wider mb-2">Layer 1</div>
+          <h3 class="font-bold mb-1">
+            <span data-lang-ja>不変理論</span>
+            <span data-lang-en>Invariant Theory</span>
+          </h3>
+          <p class="text-sm text-white/50">
+            <span data-lang-ja>5つの公理・7つの不変条件</span>
+            <span data-lang-en>5 Axioms, 7 Invariants</span>
+          </p>
+        </div>
+        <div class="glass-card rounded-2xl p-6 text-left border-l-4 border-secondary-500">
+          <div class="text-secondary-400 text-xs font-mono uppercase tracking-wider mb-2">Layer 2</div>
+          <h3 class="font-bold mb-1">
+            <span data-lang-ja>実践実装</span>
+            <span data-lang-en>Practical Realization</span>
+          </h3>
+          <p class="text-sm text-white/50">
+            <span data-lang-ja>Capability Registry・Intent Classifier</span>
+            <span data-lang-en>Capability Registry, Intent Classifier</span>
+          </p>
+        </div>
+        <div class="glass-card rounded-2xl p-6 text-left border-l-4 border-secondary-300">
+          <div class="text-secondary-300 text-xs font-mono uppercase tracking-wider mb-2">Layer 3</div>
+          <h3 class="font-bold mb-1">
+            <span data-lang-ja>自己進化</span>
+            <span data-lang-en>Self-Evolution</span>
+          </h3>
+          <p class="text-sm text-white/50">
+            <span data-lang-ja>Trust Gradient・自動ロールバック</span>
+            <span data-lang-en>Trust Gradient, Auto-rollback</span>
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="absolute bottom-8 left-1/2 -translate-x-1/2 scroll-indicator">
+      <svg class="w-6 h-6 text-white/40" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/>
+      </svg>
+    </div>
+  </section>
+
+  <!-- Navigation -->
+  <nav class="section-nav">
+    <div class="max-w-7xl mx-auto px-6">
+      <ul class="flex gap-1 overflow-x-auto py-3 text-sm">
+        <li><a href="#problems" class="px-4 py-2 rounded-lg text-white/60 hover:text-white hover:bg-white/5 transition-all whitespace-nowrap">
+          <span data-lang-ja>CCOの問題</span><span data-lang-en>CCO Problems</span>
+        </a></li>
+        <li><a href="#layers" class="px-4 py-2 rounded-lg text-white/60 hover:text-white hover:bg-white/5 transition-all whitespace-nowrap">
+          <span data-lang-ja>3層構造</span><span data-lang-en>3 Layers</span>
+        </a></li>
+        <li><a href="#axioms" class="px-4 py-2 rounded-lg text-white/60 hover:text-white hover:bg-white/5 transition-all whitespace-nowrap">
+          <span data-lang-ja>5つの公理</span><span data-lang-en>5 Axioms</span>
+        </a></li>
+        <li><a href="#pipeline" class="px-4 py-2 rounded-lg text-white/60 hover:text-white hover:bg-white/5 transition-all whitespace-nowrap">
+          <span data-lang-ja>パイプライン</span><span data-lang-en>Pipeline</span>
+        </a></li>
+        <li><a href="#registry" class="px-4 py-2 rounded-lg text-white/60 hover:text-white hover:bg-white/5 transition-all whitespace-nowrap">
+          Capability Registry
+        </a></li>
+        <li><a href="#evolution" class="px-4 py-2 rounded-lg text-white/60 hover:text-white hover:bg-white/5 transition-all whitespace-nowrap">
+          <span data-lang-ja>進化エンジン</span><span data-lang-en>Evolution Engine</span>
+        </a></li>
+        <li><a href="#tradeoffs" class="px-4 py-2 rounded-lg text-white/60 hover:text-white hover:bg-white/5 transition-all whitespace-nowrap">
+          <span data-lang-ja>トレードオフ</span><span data-lang-en>Tradeoffs</span>
+        </a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <!-- CCO Problems Section (from 03-critical-evaluation.md) -->
+  <section id="problems" class="py-24 px-6">
+    <div class="max-w-7xl mx-auto">
+      <div class="text-center mb-16 reveal">
+        <h2 class="text-3xl md:text-5xl font-bold mb-4">
+          <span class="text-gradient">
+            <span data-lang-ja>Claude Code Orchestraの構造的問題</span>
+            <span data-lang-en>Structural Problems of CCO</span>
+          </span>
+        </h2>
+        <p class="text-white/50 text-lg max-w-3xl mx-auto">
+          <span data-lang-ja>CCOはClaude Codeをオーケストレーターとし、Codex CLI（深い推論）とGemini CLI（リサーチ/大規模コンテキスト）に委譲するテンプレート。以下の7つの構造的問題を特定。</span>
+          <span data-lang-en>CCO positions Claude Code as orchestrator, delegating to Codex CLI (deep reasoning) and Gemini CLI (research/large context). We identified 7 structural problems.</span>
+        </p>
+      </div>
+
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 reveal">
+        <!-- Problem 1 -->
+        <div class="problem-card glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-red-500/20 flex items-center justify-center text-red-400 font-bold">1</div>
+            <h3 class="font-bold text-sm">
+              <span data-lang-ja>ツールとCapabilityの混同</span>
+              <span data-lang-en>Tool-Capability Confusion</span>
+            </h3>
+          </div>
+          <p class="text-white/60 text-sm">
+            <span data-lang-ja>「設計判断はCodexに相談」はCapability要件（深い推論）と特定ツール（Codex CLI）を混同。モデル能力が変化すると全ての設定を手動更新が必要。</span>
+            <span data-lang-en">"Consult Codex for design" conflates capability (deep reasoning) with tool (Codex CLI). When model capabilities shift, all configs need manual updates.</span>
+          </p>
+        </div>
+
+        <!-- Problem 2 -->
+        <div class="problem-card glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-red-500/20 flex items-center justify-center text-red-400 font-bold">2</div>
+            <h3 class="font-bold text-sm">
+              <span data-lang-ja>キーワードルーティングの限界</span>
+              <span data-lang-en">Keyword Routing Limitation</span>
+            </h3>
+          </div>
+          <p class="text-white/60 text-sm">
+            <span data-lang-ja>「design」は設計判断、デザインファイル、UIデザインに登場。"Fix the design.css"がCodexにルーティングされる誤検出。</span>
+            <span data-lang-en">"design" appears in decisions, files, and UI. "Fix the design.css" falsely routes to Codex — it's a bug fix, not architecture.</span>
+          </p>
+        </div>
+
+        <!-- Problem 3 -->
+        <div class="problem-card glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-red-500/20 flex items-center justify-center text-red-400 font-bold">3</div>
+            <h3 class="font-bold text-sm">
+              <span data-lang-ja>測定なし、学習なし</span>
+              <span data-lang-en>No Measurement, No Learning</span>
+            </h3>
+          </div>
+          <p class="text-white/60 text-sm">
+            <span data-lang-ja>Codexの設計レビューが実装を改善したか？Geminiのリサーチはより正確だったか？測定なしではシステムは信仰で動作する。</span>
+            <span data-lang-en">Did Codex review improve implementation? Was Gemini research more accurate? Without measurement, the system operates on faith.</span>
+          </p>
+        </div>
+
+        <!-- Problem 4 -->
+        <div class="problem-card glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-orange-500/20 flex items-center justify-center text-orange-400 font-bold">4</div>
+            <h3 class="font-bold text-sm">
+              <span data-lang-ja>オーケストレーターの過負荷</span>
+              <span data-lang-en">Orchestrator Overload</span>
+            </h3>
+          </div>
+          <p class="text-white/60 text-sm">
+            <span data-lang-ja">7 rules + 13 skills + 6 hooksがシステムプロンプトに。推定20-32kトークン（有効コンテキストの25-45%）が調整インフラに消費。</span>
+            <span data-lang-en">7 rules + 13 skills + 6 hooks in system prompt. Est. 20-32k tokens (25-45% of effective context) consumed by coordination.</span>
+          </p>
+        </div>
+
+        <!-- Problem 5 -->
+        <div class="problem-card glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-orange-500/20 flex items-center justify-center text-orange-400 font-bold">5</div>
+            <h3 class="font-bold text-sm">
+              <span data-lang-ja">非対称な価値の永続化</span>
+              <span data-lang-en">Asymmetric Persistence</span>
+            </h3>
+          </div>
+          <p class="text-white/60 text-sm">
+            <span data-lang-ja">Geminiのリサーチ結果は永続化、Codexの設計レビューは揮発性。高価値な「深い推論」が最も一時的な成果物。</span>
+            <span data-lang-en">Gemini research is persisted; Codex design review is ephemeral. The high-value "deep reasoning" is the most temporary artifact.</span>
+          </p>
+        </div>
+
+        <!-- Problem 6 -->
+        <div class="problem-card glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-orange-500/20 flex items-center justify-center text-orange-400 font-bold">6</div>
+            <h3 class="font-bold text-sm">
+              <span data-lang-ja">優雅な劣化がない</span>
+              <span data-lang-en">No Graceful Degradation</span>
+            </h3>
+          </div>
+          <p class="text-white/60 text-sm">
+            <span data-lang-ja">Codex CLIが利用不可でも、Hooksは「Codexに相談」を提案し続ける。フォールバックチェーンが存在しない。</span>
+            <span data-lang-en">If Codex CLI unavailable, hooks still suggest "consult Codex". No fallback chains — optional components become hard dependencies.</span>
+          </p>
+        </div>
+
+        <!-- Problem 7 -->
+        <div class="problem-card glass-card rounded-2xl p-6 md:col-span-2 lg:col-span-1">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-yellow-500/20 flex items-center justify-center text-yellow-400 font-bold">7</div>
+            <h3 class="font-bold text-sm">
+              <span data-lang-ja">3エージェント固定トポロジー</span>
+              <span data-lang-en">Fixed Three-Agent Topology</span>
+            </h3>
+          </div>
+          <p class="text-white/60 text-sm">
+            <span data-lang-ja">hooks/rules/skillsが3エージェントを前提にハードコード。4つ目のエージェント追加コストはO(hooks + rules + skills)、O(1)ではない。</span>
+            <span data-lang-en">Hooks/rules/skills hardcode 3-agent assumption. Adding 4th agent costs O(hooks + rules + skills), not O(1).</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- What CCO Gets Right -->
+      <div class="mt-16 reveal">
+        <h3 class="text-xl font-bold mb-6 text-center">
+          <span data-lang-ja">CCOが正しく設計している点</span>
+          <span data-lang-en">What CCO Gets Right</span>
+        </h3>
+        <div class="grid md:grid-cols-5 gap-4">
+          <div class="glass-card rounded-xl p-4 text-center">
+            <div class="text-2xl mb-2">🔒</div>
+            <div class="font-medium text-sm mb-1">
+              <span data-lang-ja">サブエージェント分離</span>
+              <span data-lang-en">Sub-agent Isolation</span>
+            </div>
+            <p class="text-xs text-white/50">
+              <span data-lang-ja">Taskツールでコンテキスト保護</span>
+              <span data-lang-en">Context protection via Task tool</span>
+            </p>
+          </div>
+          <div class="glass-card rounded-xl p-4 text-center">
+            <div class="text-2xl mb-2">💡</div>
+            <div class="font-medium text-sm mb-1">
+              <span data-lang-ja">プロアクティブ提案</span>
+              <span data-lang-en">Proactive Suggestions</span>
+            </div>
+            <p class="text-xs text-white/50">
+              <span data-lang-ja">ユーザー要求を待たずに委譲提案</span>
+              <span data-lang-en">Suggest delegation without asking</span>
+            </p>
+          </div>
+          <div class="glass-card rounded-xl p-4 text-center">
+            <div class="text-2xl mb-2">📚</div>
+            <div class="font-medium text-sm mb-1">
+              <span data-lang-ja">共有ナレッジベース</span>
+              <span data-lang-en">Shared Knowledge Base</span>
+            </div>
+            <p class="text-xs text-white/50">
+              <span data-lang-ja">.claude/docs/で一貫性維持</span>
+              <span data-lang-en">.claude/docs/ for consistency</span>
+            </p>
+          </div>
+          <div class="glass-card rounded-xl p-4 text-center">
+            <div class="text-2xl mb-2">🔄</div>
+            <div class="font-medium text-sm mb-1">
+              <span data-lang-ja">ワークフロー合成</span>
+              <span data-lang-en">Workflow Composition</span>
+            </div>
+            <p class="text-xs text-white/50">
+              <span data-lang-ja">/startprojectの6フェーズ</span>
+              <span data-lang-en">/startproject 6-phase flow</span>
+            </p>
+          </div>
+          <div class="glass-card rounded-xl p-4 text-center">
+            <div class="text-2xl mb-2">⏱️</div>
+            <div class="font-medium text-sm mb-1">
+              <span data-lang-ja">バックグラウンド実行</span>
+              <span data-lang-en">Background Execution</span>
+            </div>
+            <p class="text-xs text-white/50">
+              <span data-lang-ja">レイテンシ対策として有効</span>
+              <span data-lang-en">Addresses latency concerns</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Three Layers Section -->
+  <section id="layers" class="py-24 px-6 bg-gradient-to-b from-transparent via-primary-950/20 to-transparent">
+    <div class="max-w-7xl mx-auto">
+      <div class="text-center mb-16 reveal">
+        <h2 class="text-3xl md:text-5xl font-bold mb-4">
+          <span class="text-gradient">
+            <span data-lang-ja">3層アーキテクチャ</span>
+            <span data-lang-en">Three-Layer Architecture</span>
+          </span>
+        </h2>
+        <p class="text-white/50 text-lg max-w-3xl mx-auto">
+          <span data-lang-ja">CCOからの根本的転換：<strong class="text-white">設定を可変状態として扱う</strong>。人間が初期設定を書き、システムが自身のパフォーマンスを観察して改訂を提案（または適用）する。</span>
+          <span data-lang-en">Key departure from CCO: <strong class="text-white">treat configuration as mutable state</strong>. Human writes initial config, system observes its own performance and proposes (or applies) revisions.</span>
+        </p>
+      </div>
+
+      <div class="relative reveal">
+        <div class="space-y-6">
+          <!-- Layer 1: Theory -->
+          <div class="glass-card rounded-3xl p-8 border-l-4 border-primary-500 layer-theory">
+            <div class="flex items-start gap-6">
+              <div class="w-16 h-16 rounded-2xl bg-primary-500/20 flex items-center justify-center flex-shrink-0">
+                <svg class="w-8 h-8 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                </svg>
+              </div>
+              <div class="flex-1">
+                <div class="flex items-center gap-3 mb-3">
+                  <span class="text-primary-400 text-xs font-mono uppercase tracking-wider">Layer 1</span>
+                  <span class="text-xs px-2 py-0.5 rounded-full bg-primary-500/20 text-primary-300">
+                    <span data-lang-ja">憲法（不変）</span>
+                    <span data-lang-en">Constitution (Immutable)</span>
+                  </span>
+                </div>
+                <h3 class="text-2xl font-bold mb-2">
+                  <span data-lang-ja">不変理論 (Invariant Theory)</span>
+                  <span data-lang-en">Invariant Theory</span>
+                </h3>
+                <p class="text-white/60 mb-4">
+                  <span data-lang-ja">どのツールが存在するかに関係なく成立するオーケストレーションの論理。<strong class="text-white">絶対に変更しない</strong>。</span>
+                  <span data-lang-en">The logic of orchestration that holds regardless of which tools exist. <strong class="text-white">Never changes</strong>.</span>
+                </p>
+                <div class="flex flex-wrap gap-2">
+                  <span class="text-xs px-3 py-1 rounded-full bg-white/5 text-white/60">
+                    <span data-lang-ja">公理1: Capability優先</span>
+                    <span data-lang-en">Axiom 1: Capability Primacy</span>
+                  </span>
+                  <span class="text-xs px-3 py-1 rounded-full bg-white/5 text-white/60">
+                    <span data-lang-ja">公理2: 観測可能性</span>
+                    <span data-lang-en">Axiom 2: Observability</span>
+                  </span>
+                  <span class="text-xs px-3 py-1 rounded-full bg-white/5 text-white/60">
+                    <span data-lang-ja">公理3: 優雅な劣化</span>
+                    <span data-lang-en">Axiom 3: Graceful Degradation</span>
+                  </span>
+                  <span class="text-xs px-3 py-1 rounded-full bg-white/5 text-white/60">
+                    <span data-lang-ja">公理4: コンテキスト通貨</span>
+                    <span data-lang-en">Axiom 4: Context as Currency</span>
+                  </span>
+                  <span class="text-xs px-3 py-1 rounded-full bg-white/5 text-white/60">
+                    <span data-lang-ja">公理5: データとしてのアーキテクチャ</span>
+                    <span data-lang-en">Axiom 5: Architecture as Data</span>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Arrow -->
+          <div class="flex justify-center items-center gap-4 text-white/30">
+            <div class="flex-1 h-px bg-gradient-to-r from-transparent to-white/20"></div>
+            <span class="text-xs font-mono">constrains</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/>
+            </svg>
+            <div class="flex-1 h-px bg-gradient-to-l from-transparent to-white/20"></div>
+          </div>
+
+          <!-- Layer 2: Practice -->
+          <div class="glass-card rounded-3xl p-8 border-l-4 border-secondary-500 layer-practice">
+            <div class="flex items-start gap-6">
+              <div class="w-16 h-16 rounded-2xl bg-secondary-500/20 flex items-center justify-center flex-shrink-0">
+                <svg class="w-8 h-8 text-secondary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/>
+                </svg>
+              </div>
+              <div class="flex-1">
+                <div class="flex items-center gap-3 mb-3">
+                  <span class="text-secondary-400 text-xs font-mono uppercase tracking-wider">Layer 2</span>
+                  <span class="text-xs px-2 py-0.5 rounded-full bg-secondary-500/20 text-secondary-300">
+                    <span data-lang-ja">立法（ツール変更時に更新）</span>
+                    <span data-lang-en">Legislation (Changes with tools)</span>
+                  </span>
+                </div>
+                <h3 class="text-2xl font-bold mb-2">
+                  <span data-lang-ja">実践実装 (Practical Realization)</span>
+                  <span data-lang-en">Practical Realization</span>
+                </h3>
+                <p class="text-white/60 mb-4">
+                  <span data-lang-ja">公理を具現化する具体的な設定ファイル群。現行SOTAツール（Claude/Codex/Gemini）へのバインディング。</span>
+                  <span data-lang-en">Concrete config files that embody the axioms. Bindings to current SOTA tools (Claude/Codex/Gemini).</span>
+                </p>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                  <div class="bg-white/5 rounded-xl p-3">
+                    <div class="font-medium text-secondary-300 font-mono text-xs">capability-registry.yaml</div>
+                    <div class="text-xs text-white/40">
+                      <span data-lang-ja">Capability→Tool</span>
+                      <span data-lang-en">Capability→Tool</span>
+                    </div>
+                  </div>
+                  <div class="bg-white/5 rounded-xl p-3">
+                    <div class="font-medium text-secondary-300 font-mono text-xs">classifier.py</div>
+                    <div class="text-xs text-white/40">
+                      <span data-lang-ja">Intent→Capability</span>
+                      <span data-lang-en">Intent→Capability</span>
+                    </div>
+                  </div>
+                  <div class="bg-white/5 rounded-xl p-3">
+                    <div class="font-medium text-secondary-300 font-mono text-xs">traces.jsonl</div>
+                    <div class="text-xs text-white/40">
+                      <span data-lang-ja">実行トレース</span>
+                      <span data-lang-en">Execution traces</span>
+                    </div>
+                  </div>
+                  <div class="bg-white/5 rounded-xl p-3">
+                    <div class="font-medium text-secondary-300 font-mono text-xs">context-budget.yaml</div>
+                    <div class="text-xs text-white/40">
+                      <span data-lang-ja">≤20%上限</span>
+                      <span data-lang-en">≤20% ceiling</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Arrow -->
+          <div class="flex justify-center items-center gap-4 text-white/30">
+            <div class="flex-1 h-px bg-gradient-to-r from-transparent to-white/20"></div>
+            <span class="text-xs font-mono">observed & revised by</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/>
+            </svg>
+            <div class="flex-1 h-px bg-gradient-to-l from-transparent to-white/20"></div>
+          </div>
+
+          <!-- Layer 3: Evolution -->
+          <div class="glass-card rounded-3xl p-8 border-l-4 border-secondary-300 layer-evolution">
+            <div class="flex items-start gap-6">
+              <div class="w-16 h-16 rounded-2xl bg-secondary-300/20 flex items-center justify-center flex-shrink-0">
+                <svg class="w-8 h-8 text-secondary-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+              </div>
+              <div class="flex-1">
+                <div class="flex items-center gap-3 mb-3">
+                  <span class="text-secondary-300 text-xs font-mono uppercase tracking-wider">Layer 3</span>
+                  <span class="text-xs px-2 py-0.5 rounded-full bg-secondary-300/20 text-secondary-200">
+                    <span data-lang-ja">司法（証拠に基づく改訂）</span>
+                    <span data-lang-en">Judiciary (Evidence-based revision)</span>
+                  </span>
+                </div>
+                <h3 class="text-2xl font-bold mb-2">
+                  <span data-lang-ja">自己進化エンジン (Self-Evolutionary Engine)</span>
+                  <span data-lang-en">Self-Evolutionary Engine</span>
+                </h3>
+                <p class="text-white/60 mb-4">
+                  <span data-lang-ja">実行トレースを分析し、Layer 2の設定を自動的に改善するメタレイヤー。Trust Gradientにより自律度が段階的に向上。</span>
+                  <span data-lang-en">Meta-layer that analyzes execution traces and automatically refines Layer 2 config. Trust Gradient enables progressive autonomy.</span>
+                </p>
+                <div class="flex flex-wrap gap-2">
+                  <span class="text-xs px-3 py-1 rounded-full bg-white/5 text-white/60">COLLECT → ANALYZE → GENERATE → REVIEW → APPLY → OBSERVE</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 Axioms Section -->
+  <section id="axioms" class="py-24 px-6">
+    <div class="max-w-7xl mx-auto">
+      <div class="text-center mb-16 reveal">
+        <h2 class="text-3xl md:text-5xl font-bold mb-4">
+          <span class="text-gradient">
+            <span data-lang-ja">5つの公理</span>
+            <span data-lang-en">Five Axioms</span>
+          </span>
+        </h2>
+        <p class="text-white/50 text-lg max-w-2xl mx-auto">
+          <span data-lang-ja">どのようなマルチエージェントシステムにおいても成立する、オーケストレーションの第一原理</span>
+          <span data-lang-en">First principles of orchestration that hold for any multi-agent system</span>
+        </p>
+      </div>
+
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6 reveal">
+        <!-- Axiom 1 -->
+        <div class="axiom-card glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-primary-500/20 flex items-center justify-center text-primary-400 font-bold">1</div>
+            <h3 class="font-bold">Capability Primacy</h3>
+          </div>
+          <p class="text-white/60 text-sm mb-4">
+            <span data-lang-ja">委譲決定は<strong class="text-white">Capability要件</strong>で表現すべき。<code class="text-primary-300 bg-white/5 px-1 rounded">if "design" in prompt: use codex</code>と書いた瞬間、恒久的ルールを一時的ツールに融合している。</span>
+            <span data-lang-en">Delegation decisions must be expressed in <strong class="text-white">capability requirements</strong>. The moment you write <code class="text-primary-300 bg-white/5 px-1 rounded">if "design" in prompt: use codex</code>, you fuse a permanent rule to a temporary tool.</span>
+          </p>
+          <div class="code-block p-3 text-xs text-white/70">
+            delegate(task) = resolve(classify(task))<br>
+            &nbsp;&nbsp;classify: Task → Capability<br>
+            &nbsp;&nbsp;resolve: Capability → Tool <span class="text-primary-400">(mutable)</span>
+          </div>
+        </div>
+
+        <!-- Axiom 2 -->
+        <div class="axiom-card glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-primary-500/20 flex items-center justify-center text-primary-400 font-bold">2</div>
+            <h3 class="font-bold">Observability Before Optimization</h3>
+          </div>
+          <p class="text-white/60 text-sm mb-4">
+            <span data-lang-ja">委譲結果を<strong class="text-white">測定できないシステム</strong>は改善できない。全ての委譲は仮説：「ツールXはCapability YでオーケストレーターよりもBetter」。</span>
+            <span data-lang-en">A system that <strong class="text-white">cannot measure</strong> its outcomes cannot improve. Every delegation is a hypothesis: "Tool X produces better results for Capability Y."</span>
+          </p>
+          <div class="code-block p-3 text-xs text-white/70">
+            For every delegation d:<br>
+            &nbsp;&nbsp;record(d.task, d.capability,<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;d.tool, d.outcome, d.cost, d.latency)
+          </div>
+        </div>
+
+        <!-- Axiom 3 -->
+        <div class="axiom-card glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-primary-500/20 flex items-center justify-center text-primary-400 font-bold">3</div>
+            <h3 class="font-bold">Graceful Degradation</h3>
+          </div>
+          <p class="text-white/60 text-sm mb-4">
+            <span data-lang-ja">任意の非オーケストレーターエージェントの削除は、システムを<strong class="text-white">壊してはならない</strong>。品質低下のみ許容。「拡張」と「依存」を混同してはならない。</span>
+            <span data-lang-en">Removal of any non-orchestrator agent must <strong class="text-white">not break</strong> the system — only reduce quality. Don't confuse "enhancement" with "dependency."</span>
+          </p>
+          <div class="code-block p-3 text-xs text-white/70">
+            For every capability c:<br>
+            &nbsp;&nbsp;|resolve_chain(c)| ≥ 2<br>
+            &nbsp;&nbsp;resolve_chain(c)[-1] = orchestrator
+          </div>
+        </div>
+
+        <!-- Axiom 4 -->
+        <div class="axiom-card glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-secondary-500/20 flex items-center justify-center text-secondary-400 font-bold">4</div>
+            <h3 class="font-bold">Context as Currency</h3>
+          </div>
+          <p class="text-white/60 text-sm mb-4">
+            <span data-lang-ja">コンテキストにロードされる全てのトークンは、その存在を<strong class="text-white">正当化</strong>しなければならない。「役に立つかもしれない」設定は、「今必要な」情報を追い出す。</span>
+            <span data-lang-en">Every token in context must <strong class="text-white">justify</strong> its presence. Config that "might be useful" displaces info that is "currently needed."</span>
+          </p>
+          <div class="code-block p-3 text-xs text-white/70">
+            infrastructure_overhead<br>
+            &nbsp;&nbsp;≤ 0.20 × context_budget<br>
+            <span class="text-secondary-400">// hard ceiling: 20%</span>
+          </div>
+        </div>
+
+        <!-- Axiom 5 -->
+        <div class="axiom-card glass-card rounded-2xl p-6 md:col-span-2 lg:col-span-2">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-secondary-500/20 flex items-center justify-center text-secondary-400 font-bold">5</div>
+            <h3 class="font-bold">Architecture as Data</h3>
+          </div>
+          <p class="text-white/60 text-sm mb-4">
+            <span data-lang-ja">システムの設定（Capabilityマッピング、ルーティングルール、フォールバックチェーン）は、<strong class="text-white">システム自身によって読み書き・改訂可能</strong>でなければならない。これが自己進化の条件。</span>
+            <span data-lang-en">The system's configuration (capability mappings, routing rules, fallback chains) must be <strong class="text-white">readable, writable, and revisable</strong> by the system itself. This is the condition for self-evolution.</span>
+          </p>
+          <div class="code-block p-3 text-xs text-white/70">
+            config ∈ State <span class="text-secondary-400">// not hardcoded, not scattered across files</span><br>
+            evolve: (config, execution_traces) → config'
+          </div>
+        </div>
+      </div>
+
+      <!-- 7 Invariants -->
+      <div class="mt-12 reveal">
+        <h3 class="text-xl font-bold mb-6 text-center">
+          <span data-lang-ja">公理から導出される7つの不変条件</span>
+          <span data-lang-en">7 Invariants Derived from Axioms</span>
+        </h3>
+        <div class="glass-card rounded-2xl overflow-hidden">
+          <table class="w-full text-sm">
+            <thead class="bg-white/5">
+              <tr>
+                <th class="text-left p-4 font-medium text-white/70">Invariant</th>
+                <th class="text-left p-4 font-medium text-white/70">
+                  <span data-lang-ja">由来</span>
+                  <span data-lang-en">From</span>
+                </th>
+                <th class="text-left p-4 font-medium text-white/70">
+                  <span data-lang-ja">内容</span>
+                  <span data-lang-en">Statement</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-white/5 text-white/60">
+              <tr>
+                <td class="p-4 font-mono text-primary-300">I1: Indirection layer</td>
+                <td class="p-4">Axiom 1</td>
+                <td class="p-4">
+                  <span data-lang-ja">Capability Registryがルーティングとツール選択を仲介</span>
+                  <span data-lang-en">Capability registry mediates routing and tool selection</span>
+                </td>
+              </tr>
+              <tr>
+                <td class="p-4 font-mono text-primary-300">I2: Execution trace log</td>
+                <td class="p-4">Axiom 2</td>
+                <td class="p-4">
+                  <span data-lang-ja">全ての委譲イベントを入力・出力・コスト・結果と共に記録</span>
+                  <span data-lang-en">Every delegation event logged with inputs, outputs, cost, outcome</span>
+                </td>
+              </tr>
+              <tr>
+                <td class="p-4 font-mono text-secondary-300">I3: Fallback chains</td>
+                <td class="p-4">Axiom 3</td>
+                <td class="p-4">
+                  <span data-lang-ja">全Capabilityはオーケストレーターで終わる順序付きツールリストにマップ</span>
+                  <span data-lang-en">Every capability maps to ordered tool list ending with orchestrator</span>
+                </td>
+              </tr>
+              <tr>
+                <td class="p-4 font-mono text-secondary-300">I4: Context budget</td>
+                <td class="p-4">Axiom 4</td>
+                <td class="p-4">
+                  <span data-lang-ja">インフラオーバーヘッドに明示的上限、スキルは遅延ロード</span>
+                  <span data-lang-en">Infrastructure overhead has explicit ceiling; skills lazy-loaded</span>
+                </td>
+              </tr>
+              <tr>
+                <td class="p-4 font-mono text-secondary-200">I5: Mutable config</td>
+                <td class="p-4">Axiom 5</td>
+                <td class="p-4">
+                  <span data-lang-ja">設定は構造化データファイル、マークダウン散在ではない</span>
+                  <span data-lang-en">Configuration is structured data file, not prose scattered in markdown</span>
+                </td>
+              </tr>
+              <tr>
+                <td class="p-4 font-mono text-secondary-200">I6: Classification/Resolution separation</td>
+                <td class="p-4">Axiom 1</td>
+                <td class="p-4">
+                  <span data-lang-ja">Intent→CapabilityとCapability→Toolは独立</span>
+                  <span data-lang-en">Intent→Capability is independent of Capability→Tool</span>
+                </td>
+              </tr>
+              <tr>
+                <td class="p-4 font-mono text-secondary-200">I7: Symmetric persistence</td>
+                <td class="p-4">Axiom 2</td>
+                <td class="p-4">
+                  <span data-lang-ja">全ての委譲出力を永続化（一部だけでなく）</span>
+                  <span data-lang-en">All delegation outputs persisted, not just some</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pipeline Section -->
+  <section id="pipeline" class="py-24 px-6 bg-gradient-to-b from-transparent via-secondary-950/20 to-transparent">
+    <div class="max-w-7xl mx-auto">
+      <div class="text-center mb-16 reveal">
+        <h2 class="text-3xl md:text-5xl font-bold mb-4">
+          <span class="text-gradient">
+            <span data-lang-ja">オーケストレーション・パイプライン</span>
+            <span data-lang-en">Orchestration Pipeline</span>
+          </span>
+        </h2>
+        <p class="text-white/50 text-lg max-w-2xl mx-auto">
+          <span data-lang-ja">ツール非依存の6ステージ処理フロー</span>
+          <span data-lang-en">Tool-agnostic 6-stage processing flow</span>
+        </p>
+      </div>
+
+      <div class="reveal">
+        <!-- Pipeline Flow -->
+        <div class="glass-card rounded-3xl p-8 overflow-x-auto">
+          <div class="flex items-center justify-between min-w-[900px] gap-4">
+            <!-- Stage 1: Classify -->
+            <div class="flex-1 text-center">
+              <div class="w-16 h-16 mx-auto rounded-2xl bg-primary-600/20 border border-primary-500/30 flex items-center justify-center mb-3">
+                <svg class="w-8 h-8 text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01"/>
+                </svg>
+              </div>
+              <h4 class="font-bold text-sm mb-1">CLASSIFY</h4>
+              <p class="text-xs text-white/50">Intent → Capability</p>
+            </div>
+
+            <svg class="w-8 h-8 text-white/20 pipeline-arrow flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+            </svg>
+
+            <!-- Stage 2: Resolve -->
+            <div class="flex-1 text-center">
+              <div class="w-16 h-16 mx-auto rounded-2xl bg-primary-500/20 border border-primary-400/30 flex items-center justify-center mb-3">
+                <svg class="w-8 h-8 text-primary-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/>
+                </svg>
+              </div>
+              <h4 class="font-bold text-sm mb-1">RESOLVE</h4>
+              <p class="text-xs text-white/50">Capability → Tool</p>
+            </div>
+
+            <svg class="w-8 h-8 text-white/20 pipeline-arrow flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+            </svg>
+
+            <!-- Stage 3: Execute -->
+            <div class="flex-1 text-center">
+              <div class="w-16 h-16 mx-auto rounded-2xl bg-secondary-600/20 border border-secondary-500/30 flex items-center justify-center mb-3">
+                <svg class="w-8 h-8 text-secondary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+              </div>
+              <h4 class="font-bold text-sm mb-1">EXECUTE</h4>
+              <p class="text-xs text-white/50">Sub-agent invocation</p>
+            </div>
+
+            <svg class="w-8 h-8 text-white/20 pipeline-arrow flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+            </svg>
+
+            <!-- Stage 4: Synthesize -->
+            <div class="flex-1 text-center">
+              <div class="w-16 h-16 mx-auto rounded-2xl bg-secondary-500/20 border border-secondary-400/30 flex items-center justify-center mb-3">
+                <svg class="w-8 h-8 text-secondary-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+                </svg>
+              </div>
+              <h4 class="font-bold text-sm mb-1">SYNTHESIZE</h4>
+              <p class="text-xs text-white/50">
+                <span data-lang-ja">オーケストレーター用に要約</span>
+                <span data-lang-en">Summarize for orchestrator</span>
+              </p>
+            </div>
+
+            <svg class="w-8 h-8 text-white/20 pipeline-arrow flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+            </svg>
+
+            <!-- Stage 5: Persist -->
+            <div class="flex-1 text-center">
+              <div class="w-16 h-16 mx-auto rounded-2xl bg-secondary-400/20 border border-secondary-300/30 flex items-center justify-center mb-3">
+                <svg class="w-8 h-8 text-secondary-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"/>
+                </svg>
+              </div>
+              <h4 class="font-bold text-sm mb-1">PERSIST</h4>
+              <p class="text-xs text-white/50">Trace + output</p>
+            </div>
+
+            <svg class="w-8 h-8 text-white/20 pipeline-arrow flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
+            </svg>
+
+            <!-- Stage 6: Evolve -->
+            <div class="flex-1 text-center">
+              <div class="w-16 h-16 mx-auto rounded-2xl bg-secondary-300/20 border border-secondary-200/30 flex items-center justify-center mb-3">
+                <svg class="w-8 h-8 text-secondary-100" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+              </div>
+              <h4 class="font-bold text-sm mb-1">EVOLVE</h4>
+              <p class="text-xs text-white/50">
+                <span data-lang-ja">設定改訂提案</span>
+                <span data-lang-en">Config revision</span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Capability Registry Section -->
+  <section id="registry" class="py-24 px-6">
+    <div class="max-w-7xl mx-auto">
+      <div class="text-center mb-16 reveal">
+        <h2 class="text-3xl md:text-5xl font-bold mb-4">
+          <span class="text-gradient">Capability Registry</span>
+        </h2>
+        <p class="text-white/50 text-lg max-w-3xl mx-auto">
+          <span data-lang-ja">ツール名が登場する<strong class="text-white">唯一の場所</strong>。ツール交換は<code class="text-primary-300 bg-white/5 px-1 rounded">resolve_chain</code>の1行を変更するだけ。6つのhook、2つのrule、複数のskillを修正する必要はない。</span>
+          <span data-lang-en">The <strong class="text-white">only place</strong> where tool names appear. Swap tools by changing one line in <code class="text-primary-300 bg-white/5 px-1 rounded">resolve_chain</code> — not 6 hooks, 2 rules, and multiple skills.</span>
+        </p>
+      </div>
+
+      <div class="grid lg:grid-cols-2 gap-8 reveal">
+        <!-- Capability Cards -->
+        <div class="space-y-6">
+          <div class="glass-card rounded-2xl p-6">
+            <h3 class="text-lg font-bold mb-4">
+              <span data-lang-ja">定義されるCapability</span>
+              <span data-lang-en">Defined Capabilities</span>
+            </h3>
+            <div class="space-y-3">
+              <div class="bg-white/5 rounded-xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-mono text-sm text-primary-300">deep-reasoning</span>
+                  <span class="text-xs text-white/40">codex-cli → orchestrator</span>
+                </div>
+                <p class="text-xs text-white/50">
+                  <span data-lang-ja">アーキテクチャ決定、トレードオフ分析、ルートコーズ分析、コードレビュー</span>
+                  <span data-lang-en">Architecture decisions, tradeoff analysis, root cause debugging, code review</span>
+                </p>
+              </div>
+              <div class="bg-white/5 rounded-xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-mono text-sm text-primary-300">large-context-research</span>
+                  <span class="text-xs text-white/40">gemini-cli → websearch</span>
+                </div>
+                <p class="text-xs text-white/50">
+                  <span data-lang-ja">マルチドキュメントリサーチ、リポジトリ全体分析、ライブラリ評価</span>
+                  <span data-lang-en">Multi-document research, repository-wide analysis, library evaluation</span>
+                </p>
+              </div>
+              <div class="bg-white/5 rounded-xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-mono text-sm text-secondary-300">multimodal-processing</span>
+                  <span class="text-xs text-white/40">gemini-cli → orchestrator</span>
+                </div>
+                <p class="text-xs text-white/50">
+                  <span data-lang-ja">PDF抽出、動画/音声分析、画像理解</span>
+                  <span data-lang-en">PDF extraction, video/audio analysis, image understanding</span>
+                </p>
+              </div>
+              <div class="bg-white/5 rounded-xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-mono text-sm text-secondary-300">fast-implementation</span>
+                  <span class="text-xs text-white/40">orchestrator (no fallback)</span>
+                </div>
+                <p class="text-xs text-white/50">
+                  <span data-lang-ja">コード記述、編集、ファイル操作、標準開発タスク</span>
+                  <span data-lang-en">Code writing, editing, file manipulation, standard dev tasks</span>
+                </p>
+              </div>
+              <div class="bg-white/5 rounded-xl p-4">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-mono text-sm text-secondary-200">quality-assurance</span>
+                  <span class="text-xs text-white/40">codex → claude → orch.</span>
+                </div>
+                <p class="text-xs text-white/50">
+                  <span data-lang-ja">コードレビュー、実装検証、テスト妥当性分析</span>
+                  <span data-lang-en">Code review, implementation verification, test adequacy analysis</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Registry YAML Preview -->
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center justify-between mb-4">
+            <span class="font-mono text-sm text-white/60">capability-registry.yaml</span>
+            <span class="text-xs px-2 py-1 rounded-full bg-secondary-500/20 text-secondary-300">
+              <span data-lang-ja">人間編集可能 + 機械改訂可能</span>
+              <span data-lang-en">Human-editable + Machine-revisable</span>
+            </span>
+          </div>
+          <div class="code-block p-4 text-xs leading-relaxed overflow-x-auto">
+<pre class="text-white/70"><span class="text-secondary-300">capabilities:</span>
+
+  <span class="text-primary-300">deep-reasoning:</span>
+    <span class="text-white/50">description:</span> "Architecture, tradeoff, debugging..."
+    <span class="text-white/50">resolve_chain:</span>
+      - <span class="text-white/50">tool:</span> <span class="text-primary-400">codex-cli</span>
+        <span class="text-white/50">config:</span>
+          command: 'codex exec --model gpt-5.2-codex...'
+          mode: background
+          language: english
+        <span class="text-white/50">rationale:</span> "GPT-5.2-codex strongest on reasoning"
+        <span class="text-white/50">confidence:</span> <span class="text-secondary-400">0.75</span>  <span class="text-white/30"># evolvable</span>
+      - <span class="text-white/50">tool:</span> <span class="text-primary-300">orchestrator</span>
+        <span class="text-white/50">rationale:</span> "Fallback — less depth"
+        <span class="text-white/50">confidence:</span> <span class="text-secondary-400">0.55</span>
+
+<span class="text-secondary-300">evolution:</span>
+  trace_log: ".claude/orchestration/traces.jsonl"
+  review_interval: "weekly"
+  auto_apply: <span class="text-secondary-400">false</span>  <span class="text-white/30"># until trust established</span></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Evolution Engine Section -->
+  <section id="evolution" class="py-24 px-6 bg-gradient-to-b from-transparent via-primary-950/20 to-transparent">
+    <div class="max-w-7xl mx-auto">
+      <div class="text-center mb-16 reveal">
+        <h2 class="text-3xl md:text-5xl font-bold mb-4">
+          <span class="text-gradient">
+            <span data-lang-ja">自己進化エンジン</span>
+            <span data-lang-en">Self-Evolution Engine</span>
+          </span>
+        </h2>
+        <p class="text-white/50 text-lg max-w-3xl mx-auto">
+          <span data-lang-ja">実行トレースを分析し、Capability Registryを自動的に改善。CCOとの根本的な違い：<strong class="text-white">設定を可変状態として扱う</strong>。</span>
+          <span data-lang-en">Analyzes execution traces to automatically refine Capability Registry. Key departure from CCO: <strong class="text-white">treats configuration as mutable state</strong>.</span>
+        </p>
+      </div>
+
+      <div class="grid lg:grid-cols-2 gap-8 reveal">
+        <!-- Evolution Cycle -->
+        <div class="glass-card rounded-3xl p-8">
+          <h3 class="text-xl font-bold mb-6">
+            <span data-lang-ja">進化サイクル</span>
+            <span data-lang-en">Evolution Cycle</span>
+          </h3>
+          <div class="space-y-4">
+            <div class="flex items-start gap-4">
+              <div class="w-8 h-8 rounded-lg bg-primary-500/20 flex items-center justify-center flex-shrink-0 text-sm font-bold text-primary-400">1</div>
+              <div>
+                <div class="font-medium">COLLECT</div>
+                <div class="text-sm text-white/50">
+                  <span data-lang-ja">実行トレースを蓄積（Capability毎に最低20イベント）</span>
+                  <span data-lang-en">Accumulate traces (min 20 events per capability)</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-start gap-4">
+              <div class="w-8 h-8 rounded-lg bg-primary-500/20 flex items-center justify-center flex-shrink-0 text-sm font-bold text-primary-400">2</div>
+              <div>
+                <div class="font-medium">ANALYZE</div>
+                <div class="text-sm text-white/50">
+                  <span data-lang-ja">統計分析：成功率、レイテンシ分布、コスト、フォールバック頻度、「オーケストレーターで十分だったか」率</span>
+                  <span data-lang-en">Stats: success rate, latency, cost, fallback frequency, "would orchestrator suffice?" rate</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-start gap-4">
+              <div class="w-8 h-8 rounded-lg bg-secondary-500/20 flex items-center justify-center flex-shrink-0 text-sm font-bold text-secondary-400">3</div>
+              <div>
+                <div class="font-medium">GENERATE</div>
+                <div class="text-sm text-white/50">
+                  <span data-lang-ja">設定変更提案を生成（理由・エビデンス・ロールバック方法付き）</span>
+                  <span data-lang-en">Generate proposals with rationale, evidence, rollback instructions</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-start gap-4">
+              <div class="w-8 h-8 rounded-lg bg-secondary-500/20 flex items-center justify-center flex-shrink-0 text-sm font-bold text-secondary-400">4</div>
+              <div>
+                <div class="font-medium">REVIEW</div>
+                <div class="text-sm text-white/50">
+                  <span data-lang-ja">人間がレビュー（承認/却下/修正）。Trust Level上昇後は一部スキップ可能。</span>
+                  <span data-lang-en">Human reviews (approve/reject/modify). Some steps skippable at higher trust.</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-start gap-4">
+              <div class="w-8 h-8 rounded-lg bg-secondary-300/20 flex items-center justify-center flex-shrink-0 text-sm font-bold text-secondary-300">5</div>
+              <div>
+                <div class="font-medium">APPLY</div>
+                <div class="text-sm text-white/50">
+                  <span data-lang-ja">capability-registry.yamlを更新、履歴に記録、関連トレースカウンタをリセット</span>
+                  <span data-lang-en">Update registry, log to history, reset trace counters</span>
+                </div>
+              </div>
+            </div>
+            <div class="flex items-start gap-4">
+              <div class="w-8 h-8 rounded-lg bg-secondary-300/20 flex items-center justify-center flex-shrink-0 text-sm font-bold text-secondary-300">6</div>
+              <div>
+                <div class="font-medium">OBSERVE</div>
+                <div class="text-sm text-white/50">
+                  <span data-lang-ja">変更後のパフォーマンスを監視、閾値超えの劣化時は自動ロールバック</span>
+                  <span data-lang-en">Monitor post-change performance, auto-rollback on threshold degradation</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trust Gradient -->
+        <div class="space-y-6">
+          <div class="glass-card rounded-2xl p-6">
+            <h3 class="text-lg font-bold mb-4">Trust Gradient</h3>
+            <p class="text-sm text-white/50 mb-4">
+              <span data-lang-ja">進化エンジンの自律度は段階的に向上。実績に基づいて人間の監督を緩和。</span>
+              <span data-lang-en">Engine autonomy increases gradually. Human oversight relaxed based on track record.</span>
+            </p>
+
+            <div class="space-y-3">
+              <div class="trust-level bg-white/5 rounded-xl p-4 border-l-4 border-white/20">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="font-mono text-sm">Level 0: Manual</span>
+                  <span class="text-xs text-white/40">
+                    <span data-lang-ja">初期デプロイ</span>
+                    <span data-lang-en">Initial deploy</span>
+                  </span>
+                </div>
+                <p class="text-xs text-white/50">
+                  <span data-lang-ja">全ての変更に人間の承認が必要</span>
+                  <span data-lang-en">All changes require human approval</span>
+                </p>
+              </div>
+              <div class="trust-level bg-white/5 rounded-xl p-4 border-l-4 border-primary-500/50">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="font-mono text-sm">Level 1: Suggest</span>
+                  <span class="text-xs text-white/40">
+                    <span data-lang-ja">5件承認後</span>
+                    <span data-lang-en">After 5 approvals</span>
+                  </span>
+                </div>
+                <p class="text-xs text-white/50">
+                  <span data-lang-ja">confidence調整は自動、構造変更は承認必要</span>
+                  <span data-lang-en">Confidence scores auto, structural changes need approval</span>
+                </p>
+              </div>
+              <div class="trust-level bg-white/5 rounded-xl p-4 border-l-4 border-secondary-500/50">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="font-mono text-sm">Level 2: Semi-auto</span>
+                  <span class="text-xs text-white/40">
+                    <span data-lang-ja">20件承認 + ロールバック率<10%</span>
+                    <span data-lang-en">20 approvals + <10% rollback</span>
+                  </span>
+                </div>
+                <p class="text-xs text-white/50">
+                  <span data-lang-ja">resolve_chain並べ替えは自動、新Capabilityは承認必要</span>
+                  <span data-lang-en">Reorder chains auto, new capabilities need approval</span>
+                </p>
+              </div>
+              <div class="trust-level bg-white/5 rounded-xl p-4 border-l-4 border-secondary-300">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="font-mono text-sm">Level 3: Autonomous</span>
+                  <span class="text-xs text-white/40">
+                    <span data-lang-ja">50件承認 + ロールバック率<5%</span>
+                    <span data-lang-en">50 approvals + <5% rollback</span>
+                  </span>
+                </div>
+                <p class="text-xs text-white/50">
+                  <span data-lang-ja">全変更が自動（人間は通知のみ）</span>
+                  <span data-lang-en">All changes autonomous (human notified, not asked)</span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Auto-rollback Notice -->
+          <div class="glass-card rounded-xl p-4 border border-yellow-500/30 bg-yellow-500/5">
+            <div class="flex items-start gap-3">
+              <svg class="w-5 h-5 text-yellow-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+              </svg>
+              <div>
+                <div class="font-medium text-yellow-300 text-sm">
+                  <span data-lang-ja">Invariant: 自動ロールバックは常に有効</span>
+                  <span data-lang-en">Invariant: Auto-rollback always active</span>
+                </div>
+                <p class="text-xs text-white/50 mt-1">
+                  <span data-lang-ja">Trust Levelに関わらず、パフォーマンス劣化が閾値を超えた場合は自動的に変更を巻き戻します。</span>
+                  <span data-lang-en">Regardless of trust level, changes are automatically reverted if degradation exceeds threshold.</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Analysis Signals -->
+      <div class="mt-12 reveal">
+        <h3 class="text-xl font-bold mb-6 text-center">
+          <span data-lang-ja">5つの分析シグナル</span>
+          <span data-lang-en">5 Analysis Signals</span>
+        </h3>
+        <div class="grid md:grid-cols-3 lg:grid-cols-5 gap-4">
+          <div class="glass-card rounded-xl p-4 text-center">
+            <div class="text-2xl mb-2">🎯</div>
+            <div class="font-medium text-sm mb-1">Signal 1</div>
+            <p class="text-xs text-white/50">
+              <span data-lang-ja">不要な委譲<br>（40%+でorch.が対処可能）</span>
+              <span data-lang-en">Unnecessary delegation<br>(40%+ orch. could handle)</span>
+            </p>
+          </div>
+          <div class="glass-card rounded-xl p-4 text-center">
+            <div class="text-2xl mb-2">🔄</div>
+            <div class="font-medium text-sm mb-1">Signal 2</div>
+            <p class="text-xs text-white/50">
+              <span data-lang-ja">ツール性能逆転<br>（フォールバック > プライマリ）</span>
+              <span data-lang-en">Tool underperformance<br>(Fallback > Primary)</span>
+            </p>
+          </div>
+          <div class="glass-card rounded-xl p-4 text-center">
+            <div class="text-2xl mb-2">✂️</div>
+            <div class="font-medium text-sm mb-1">Signal 3</div>
+            <p class="text-xs text-white/50">
+              <span data-lang-ja">Capability分割<br>（成功率が二峰性分布）</span>
+              <span data-lang-en">Capability too broad<br>(Bimodal success rate)</span>
+            </p>
+          </div>
+          <div class="glass-card rounded-xl p-4 text-center">
+            <div class="text-2xl mb-2">✨</div>
+            <div class="font-medium text-sm mb-1">Signal 4</div>
+            <p class="text-xs text-white/50">
+              <span data-lang-ja">新Capability検出<br>（共通パターンのタスク群）</span>
+              <span data-lang-en">New capability emerging<br>(Shared pattern tasks)</span>
+            </p>
+          </div>
+          <div class="glass-card rounded-xl p-4 text-center">
+            <div class="text-2xl mb-2">💰</div>
+            <div class="font-medium text-sm mb-1">Signal 5</div>
+            <p class="text-xs text-white/50">
+              <span data-lang-ja">コスト品質不均衡<br>（高コストでフォールバックで十分）</span>
+              <span data-lang-en">Cost-quality imbalance<br>(Expensive + fallback good enough)</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tradeoffs Section (from 02-tradeoff-analysis.md) -->
+  <section id="tradeoffs" class="py-24 px-6">
+    <div class="max-w-7xl mx-auto">
+      <div class="text-center mb-16 reveal">
+        <h2 class="text-3xl md:text-5xl font-bold mb-4">
+          <span class="text-gradient">
+            <span data-lang-ja">7つのトレードオフ軸</span>
+            <span data-lang-en">Seven Tradeoff Axes</span>
+          </span>
+        </h2>
+        <p class="text-white/50 text-lg max-w-3xl mx-auto">
+          <span data-lang-ja">オーケストラテンプレートの全ての設計判断はこれらの軸上に位置する。各軸は本物のテンション — 普遍的に正しいポジションは存在しない。</span>
+          <span data-lang-en">Every design decision in the orchestra template sits on these axes. Each axis represents genuine tension — no universally correct position exists.</span>
+        </p>
+      </div>
+
+      <div class="grid md:grid-cols-2 gap-6 reveal">
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <span class="text-xs font-mono px-2 py-1 rounded bg-primary-500/20 text-primary-300">T1</span>
+            <h3 class="font-bold">Specialization vs Generality</h3>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-white/60">
+              <span data-lang-ja">専門エージェント per 能力</span>
+              <span data-lang-en">Dedicated agent per capability</span>
+            </span>
+            <div class="w-24 h-1 rounded-full bg-gradient-to-r from-primary-500 to-secondary-500"></div>
+            <span class="text-white/60">
+              <span data-lang-ja">単一エージェントが全処理</span>
+              <span data-lang-en">Single agent handles all</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <span class="text-xs font-mono px-2 py-1 rounded bg-primary-500/20 text-primary-300">T2</span>
+            <h3 class="font-bold">Automation vs Control</h3>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-white/60">
+              <span data-lang-ja">システムが委譲を決定</span>
+              <span data-lang-en">System decides delegation</span>
+            </span>
+            <div class="w-24 h-1 rounded-full bg-gradient-to-r from-primary-500 to-secondary-500"></div>
+            <span class="text-white/60">
+              <span data-lang-ja">ユーザーが委譲を決定</span>
+              <span data-lang-en">User decides delegation</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <span class="text-xs font-mono px-2 py-1 rounded bg-secondary-500/20 text-secondary-300">T3</span>
+            <h3 class="font-bold">Context Isolation vs Richness</h3>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-white/60">
+              <span data-lang-ja">サブエージェントで保護</span>
+              <span data-lang-en">Protect via sub-agents</span>
+            </span>
+            <div class="w-24 h-1 rounded-full bg-gradient-to-r from-primary-500 to-secondary-500"></div>
+            <span class="text-white/60">
+              <span data-lang-ja">完全情報で判断</span>
+              <span data-lang-en">Full info for decisions</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <span class="text-xs font-mono px-2 py-1 rounded bg-secondary-500/20 text-secondary-300">T4</span>
+            <h3 class="font-bold">Stability vs Adaptability</h3>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-white/60">
+              <span data-lang-ja">ツール選択をハードコード</span>
+              <span data-lang-en">Hardcode tool choices</span>
+            </span>
+            <div class="w-24 h-1 rounded-full bg-gradient-to-r from-primary-500 to-secondary-500"></div>
+            <span class="text-white/60">
+              <span data-lang-ja">将来に備えて抽象化</span>
+              <span data-lang-en">Abstract for future-proofing</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <span class="text-xs font-mono px-2 py-1 rounded bg-secondary-300/20 text-secondary-200">T5</span>
+            <h3 class="font-bold">Complexity vs Capability</h3>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-white/60">
+              <span data-lang-ja">シンプル、少ない障害モード</span>
+              <span data-lang-en">Simple, fewer failure modes</span>
+            </span>
+            <div class="w-24 h-1 rounded-full bg-gradient-to-r from-primary-500 to-secondary-500"></div>
+            <span class="text-white/60">
+              <span data-lang-ja">リッチ、強力なワークフロー</span>
+              <span data-lang-en">Rich, powerful workflows</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6">
+          <div class="flex items-center gap-3 mb-4">
+            <span class="text-xs font-mono px-2 py-1 rounded bg-secondary-300/20 text-secondary-200">T6</span>
+            <h3 class="font-bold">Latency vs Quality</h3>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-white/60">
+              <span data-lang-ja">高速、単一エージェント</span>
+              <span data-lang-en">Fast, single agent</span>
+            </span>
+            <div class="w-24 h-1 rounded-full bg-gradient-to-r from-primary-500 to-secondary-500"></div>
+            <span class="text-white/60">
+              <span data-lang-ja">低速、マルチエージェント</span>
+              <span data-lang-en">Slow, multi-agent consensus</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-6 md:col-span-2">
+          <div class="flex items-center gap-3 mb-4">
+            <span class="text-xs font-mono px-2 py-1 rounded bg-secondary-300/20 text-secondary-200">T7</span>
+            <h3 class="font-bold">Proactive Coordination vs Precision</h3>
+          </div>
+          <div class="flex items-center justify-between text-sm">
+            <span class="text-white/60">
+              <span data-lang-ja">頻繁に提案、時に誤検出</span>
+              <span data-lang-en">Suggest often, sometimes wrong</span>
+            </span>
+            <div class="w-48 h-1 rounded-full bg-gradient-to-r from-primary-500 to-secondary-500"></div>
+            <span class="text-white/60">
+              <span data-lang-ja">控えめに提案、ほぼ正確</span>
+              <span data-lang-en">Suggest rarely, mostly right</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA Section -->
+  <section class="py-24 px-6">
+    <div class="max-w-4xl mx-auto text-center reveal">
+      <div class="glass-card rounded-3xl p-12 md:p-16 relative overflow-hidden">
+        <div class="absolute inset-0 bg-gradient-to-br from-primary-500/5 via-secondary-500/5 to-primary-500/5"></div>
+        <div class="relative z-10">
+          <h2 class="text-3xl md:text-4xl font-bold mb-6">
+            <span data-lang-ja">CCOからの移行パス</span>
+            <span data-lang-en">Migration Path from CCO</span>
+          </h2>
+          <p class="text-white/60 text-lg mb-8 max-w-2xl mx-auto">
+            <span data-lang-ja">どの段階でもシステムは壊れない。各フェーズは既存機能を削除せずに機能を追加する。</span>
+            <span data-lang-en">At no point does the system break. Each phase adds capability without removing existing functionality.</span>
+          </p>
+          <div class="grid grid-cols-2 md:grid-cols-3 gap-4 text-left max-w-2xl mx-auto">
+            <div class="bg-white/5 rounded-xl p-4">
+              <div class="text-xs text-primary-400 font-mono mb-1">Phase 0</div>
+              <div class="text-sm">
+                <span data-lang-ja">トレースログ追加</span>
+                <span data-lang-en">Add trace logging</span>
+              </div>
+            </div>
+            <div class="bg-white/5 rounded-xl p-4">
+              <div class="text-xs text-primary-400 font-mono mb-1">Phase 1</div>
+              <div class="text-sm">
+                <span data-lang-ja">Registry作成</span>
+                <span data-lang-en">Create registry</span>
+              </div>
+            </div>
+            <div class="bg-white/5 rounded-xl p-4">
+              <div class="text-xs text-secondary-400 font-mono mb-1">Phase 2</div>
+              <div class="text-sm">
+                <span data-lang-ja">Hooks間接化</span>
+                <span data-lang-en">Indirect hooks</span>
+              </div>
+            </div>
+            <div class="bg-white/5 rounded-xl p-4">
+              <div class="text-xs text-secondary-400 font-mono mb-1">Phase 3</div>
+              <div class="text-sm">
+                <span data-lang-ja">対称永続化</span>
+                <span data-lang-en">Symmetric persistence</span>
+              </div>
+            </div>
+            <div class="bg-white/5 rounded-xl p-4">
+              <div class="text-xs text-secondary-300 font-mono mb-1">Phase 4</div>
+              <div class="text-sm">
+                <span data-lang-ja">進化エンジン</span>
+                <span data-lang-en">Evolution engine</span>
+              </div>
+            </div>
+            <div class="bg-white/5 rounded-xl p-4">
+              <div class="text-xs text-secondary-300 font-mono mb-1">Phase 5</div>
+              <div class="text-sm">
+                <span data-lang-ja">Trust向上</span>
+                <span data-lang-en">Increase trust</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="py-12 px-6 border-t border-white/10">
+    <div class="max-w-6xl mx-auto">
+      <div class="flex flex-col md:flex-row justify-between items-center gap-4">
+        <p class="text-white/40 text-sm">
+          Evolutionary Layered Architecture v1.0
+        </p>
+        <div class="flex gap-4 text-sm">
+          <a href="01-structural-analysis.md" class="text-white/40 hover:text-white/70 transition-colors">01-Structural</a>
+          <a href="02-tradeoff-analysis.md" class="text-white/40 hover:text-white/70 transition-colors">02-Tradeoff</a>
+          <a href="03-critical-evaluation.md" class="text-white/40 hover:text-white/70 transition-colors">03-Critical</a>
+          <a href="04-orchestration-redesign.md" class="text-white/40 hover:text-white/70 transition-colors">04-Redesign</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Language switching
+    function setLang(lang) {
+      document.documentElement.lang = lang;
+      document.getElementById('lang-ja').classList.toggle('active', lang === 'ja');
+      document.getElementById('lang-en').classList.toggle('active', lang === 'en');
+      localStorage.setItem('lang', lang);
+    }
+
+    // Initialize language from localStorage or browser
+    const savedLang = localStorage.getItem('lang') || (navigator.language.startsWith('ja') ? 'ja' : 'en');
+    setLang(savedLang);
+
+    // Scroll reveal
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, { threshold: 0.1 });
+
+    document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+    // Smooth scroll
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function(e) {
+        e.preventDefault();
+        const target = document.querySelector(this.getAttribute('href'));
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    });
+
+    // Active nav highlight
+    const sections = document.querySelectorAll('section[id]');
+    const navLinks = document.querySelectorAll('nav a');
+
+    window.addEventListener('scroll', () => {
+      let current = '';
+      sections.forEach(section => {
+        const sectionTop = section.offsetTop - 100;
+        if (window.scrollY >= sectionTop) {
+          current = section.getAttribute('id');
+        }
+      });
+
+      navLinks.forEach(link => {
+        link.classList.remove('active');
+        if (link.getAttribute('href') === `#${current}`) {
+          link.classList.add('active');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
